@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">جعفر</string>
+    <string name="wake_channel_name">بیداری جعفر</string>
+    <string name="wake_channel_desc">گوش دادن برای عبارت بیداری</string>
+</resources>
