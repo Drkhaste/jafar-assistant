@@ -464,8 +464,7 @@ class MainActivity : Activity(), ToolBridge, ChatEngine.Listener {
                 typeface = if (isToday) vazirBold else vazirMedium
                 gravity = Gravity.CENTER
                 background = getDrawable(
-                    if (isToday) R.drawable.bg_circle_active else R.drawable.bg_circle_white,
-                    theme
+                    if (isToday) R.drawable.bg_circle_active else R.drawable.bg_circle_white
                 )
                 layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply { topMargin = dp(4) }
             })
@@ -485,8 +484,7 @@ class MainActivity : Activity(), ToolBridge, ChatEngine.Listener {
         textDirection = View.TEXT_DIRECTION_RTL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
         background = getDrawable(
-            if (mine) R.drawable.bg_bubble_user else R.drawable.bg_bubble_assistant,
-            theme
+            if (mine) R.drawable.bg_bubble_user else R.drawable.bg_bubble_assistant
         )
         setPadding(dp(14), dp(11), dp(14), dp(11))
         maxWidth = (resources.displayMetrics.widthPixels * 0.86).toInt()
