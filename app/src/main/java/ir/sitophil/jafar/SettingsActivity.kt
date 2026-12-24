@@ -289,8 +289,8 @@ class SettingsActivity : Activity() {
         customPrompt = field("دستور سیستمی سفارشی (اختیاری)", cfg.customSystemPrompt, multiline = true)
         addField(aiCard, "دستور سیستمی اضافه", customPrompt)
 
-        localMaxTokens = field("1024", cfg.localMaxTokens.toString(), numeric = true)
-        addField(aiCard, "حداکثر توکن پاسخ مدل (۱۲۸ تا ۴۰۹۶)", localMaxTokens)
+        localMaxTokens = field("2048", cfg.localMaxTokens.toString(), numeric = true)
+        addField(aiCard, "حداکثر توکن مدل لوکال (۲۵۶ تا ۸۱۹۲)", localMaxTokens)
 
         val testBtn = button("🔌 تست اتصال مدل", surface2) { testModel() }
         aiCard.addView(testBtn, LinearLayout.LayoutParams(
@@ -466,7 +466,7 @@ class SettingsActivity : Activity() {
         cfg.openaiKey = openaiKey.text.toString().trim()
         cfg.openaiModel = openaiModel.text.toString().trim().ifEmpty { "gpt-4o-mini" }
         cfg.customSystemPrompt = customPrompt.text.toString().trim()
-        cfg.localMaxTokens = localMaxTokens.text.toString().trim().toIntOrNull()?.coerceIn(128, 4096) ?: cfg.localMaxTokens
+        cfg.localMaxTokens = localMaxTokens.text.toString().trim().toIntOrNull()?.coerceIn(256, 8192) ?: cfg.localMaxTokens
         cfg.pcUrl = pcUrl.text.toString().trim()
         cfg.pcToken = pcToken.text.toString().trim()
         val name = LocalCommands.normalize(wakeName.text.toString()).trim().ifEmpty { "جعفر" }

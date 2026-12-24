@@ -48,7 +48,7 @@ class Prefs(context: Context) {
 
     // --- Local model -------------------------------------------------------------------------
     var localMaxTokens: Int
-        get() = sp.getInt("localMaxTokens", 1024)
+        get() = sp.getInt("localMaxTokens", 2048)
         set(v) = sp.edit().putInt("localMaxTokens", v).apply()
 
     var localTemperature: Float

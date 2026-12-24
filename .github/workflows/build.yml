@@ -69,9 +69,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          APK=app/build/outputs/apk/debug/app-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk jafar-debug.apk
           gh release view latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
             gh release create latest --repo "$GITHUB_REPOSITORY" --prerelease \
               --title "آخرین بیلد توسعه (Debug APK)" \
               --notes "بیلد خودکار از آخرین کامیت شاخه main. برای نصب، فایل jafar-debug.apk را دانلود کنید."
-          gh release upload latest "$APK#jafar-debug.apk" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload latest jafar-debug.apk --repo "$GITHUB_REPOSITORY" --clobber

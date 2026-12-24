@@ -181,7 +181,7 @@ class ChatEngine(
         sb.appendLine()
         sb.appendLine("تاریخ و ساعت: ${SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.US).format(Date())}")
         sb.appendLine("گفتگو:")
-        for (m in history.takeLast(8)) {
+        for (m in history.takeLast(6)) {
             when (m) {
                 is Msg.User -> sb.appendLine("کاربر: ${m.text.take(1500)}")
                 is Msg.Assistant -> sb.appendLine("دستیار: ${m.text.take(1500)}")
@@ -193,7 +193,7 @@ class ChatEngine(
         }
         sb.appendLine("پاسخ:")
         val prompt = sb.toString()
-        return if (prompt.length > 9000) prompt.takeLast(9000) else prompt
+        return if (prompt.length > 6500) prompt.takeLast(6500) else prompt
     }
 
     private fun parseLocalReply(raw: String): LlmReply {

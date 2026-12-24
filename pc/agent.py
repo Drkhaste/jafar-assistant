@@ -38,9 +38,8 @@ from pathlib import Path
 
 try:
     import websockets
-except ImportError:  # pragma: no cover
-    print("Missing dependency: pip install -r pc/requirements.txt", file=sys.stderr)
-    raise
+except ImportError:  # imported lazily so pc/telegram_bot.py works without it
+    websockets = None
 
 STATE_DIR = Path(os.environ.get("JAFAR_STATE_DIR", str(Path.home() / ".jafar"))).expanduser()
 AGENTS_FILE = STATE_DIR / "agents.json"
@@ -576,6 +575,8 @@ async def handle(msg: dict) -> dict:
 # ---------------------------------------------------------------------------------------------
 
 async def _connect(url: str, headers: dict):
+    if websockets is None:
+        raise RuntimeError("Missing dependency: pip install -r pc/requirements.txt")
     try:
         return await websockets.connect(url, additional_headers=headers, ping_interval=25, ping_timeout=20)
     except TypeError:
@@ -589,6 +590,9 @@ async def main() -> None:
     token = os.environ.get("JAFAR_TOKEN", "").strip()
     if not url or not token:
         print("Usage: JAFAR_URL=wss://<worker>.workers.dev JAFAR_TOKEN=<token> python pc/agent.py", file=sys.stderr)
+        sys.exit(2)
+    if websockets is None:
+        print("Missing dependency: pip install -r pc/requirements.txt", file=sys.stderr)
         sys.exit(2)
     headers = {"Authorization": f"Bearer {token}"}
     print(f"[jafar] agent starting; relay={url}; host={os.uname().nodename}", flush=True)
