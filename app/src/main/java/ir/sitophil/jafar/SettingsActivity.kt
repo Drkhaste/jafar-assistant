@@ -385,7 +385,7 @@ class SettingsActivity : Activity() {
         val rateBar = SeekBar(this).apply {
             max = 130
             progress = ((cfg.ttsRate * 100) - 50).toInt().coerceIn(0, 130)
-            progressTint = ColorStateList.valueOf(teal)
+            progressTintList = ColorStateList.valueOf(teal)
             thumbTintList = ColorStateList.valueOf(teal)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -668,7 +668,7 @@ class SettingsActivity : Activity() {
         if (copyingModel) return
         copyingModel = true
         localStatus.text = "وضعیت: در حال کپی فایل مدل…"
-        Thread {
+        Thread({
             val tmp = File(filesDir, "local-model.tmp")
             try {
                 val total = try {
@@ -734,7 +734,7 @@ class SettingsActivity : Activity() {
             .setTitle("حذف مدل صوتی")
             .setMessage("مدل فارسی Vosk حذف شود؟ بیداری صوتی غیرفعال می‌شود.")
             .setPositiveButton("حذف") { _, _ ->
-                Thread {
+                Thread({
                     stopWakeAndWait()
                     VoskEngine.close()
                     cfg.voskDir.deleteRecursively()
@@ -746,7 +746,7 @@ class SettingsActivity : Activity() {
                             refreshAll()
                         }
                     }
-                }.start()
+                }).start()
             }
             .setNegativeButton("لغو", null)
             .show()
@@ -773,7 +773,7 @@ class SettingsActivity : Activity() {
         voskBar.progress = 0
         voskProgressText.visibility = View.VISIBLE
         voskProgressText.text = "در حال اتصال…"
-        Thread {
+        Thread({
             val zipFile = File(cacheDir, "vosk-model.zip")
             val tmpDir = File(filesDir, "vosk-model.tmp")
             try {
@@ -971,7 +971,7 @@ class SettingsActivity : Activity() {
     private fun testModel() {
         saveFields()
         Toast.makeText(this, "در حال تست اتصال…", Toast.LENGTH_SHORT).show()
-        Thread {
+        Thread({
             val result = try {
                 val answer = when (cfg.provider) {
                     "local" -> {
@@ -1011,7 +1011,7 @@ class SettingsActivity : Activity() {
             return
         }
         Toast.makeText(this, "در حال تست لپ‌تاپ…", Toast.LENGTH_SHORT).show()
-        Thread {
+        Thread({
             val res = Pc.call(url, token, "sysinfo", org.json.JSONObject())
             val msg = if (res.has("error")) "❌ ${res.optString("error")}"
             else "✅ اتصال برقرار است:\n${res.optString("out").ifBlank { res.toString() }.take(800)}"

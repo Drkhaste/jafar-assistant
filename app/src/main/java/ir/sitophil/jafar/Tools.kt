@@ -399,13 +399,17 @@ class ToolExecutor(
             section.contains("display") || section.contains("نمایش") -> Settings.ACTION_DISPLAY_SETTINGS
             section.contains("loc") || section.contains("موقعیت") || section.contains("مکان") -> Settings.ACTION_LOCATION_SOURCE_SETTINGS
             section.contains("batt") || section.contains("باتری") -> Settings.ACTION_BATTERY_SAVER_SETTINGS
-            section.contains("notif") || section.contains("اعلان") -> Settings.ACTION_NOTIFICATION_SETTINGS
+            section.contains("notif") || section.contains("اعلان") -> Settings.ACTION_APP_NOTIFICATION_SETTINGS
             section.contains("stor") || section.contains("حافظه") -> Settings.ACTION_INTERNAL_STORAGE_SETTINGS
             section.contains("app") || section.contains("برنامه") -> Settings.ACTION_APPLICATION_SETTINGS
             else -> Settings.ACTION_SETTINGS
         }
         return try {
-            activity.startActivity(Intent(action))
+            val intent = Intent(action)
+            if (action == Settings.ACTION_APP_NOTIFICATION_SETTINGS) {
+                intent.putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+            }
+            activity.startActivity(intent)
             ok("⚙️ تنظیمات باز شد.")
         } catch (e: Exception) {
             err("باز کردن تنظیمات ممکن نشد.")
