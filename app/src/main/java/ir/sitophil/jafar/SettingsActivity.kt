@@ -134,10 +134,10 @@ class SettingsActivity : Activity() {
         gravity = Gravity.CENTER
         if (color == accent) {
             setTextColor(Color.WHITE)
-            background = getDrawable(R.drawable.bg_pill_primary, theme)
+            background = getDrawable(R.drawable.bg_pill_primary)
         } else {
             setTextColor(textColor)
-            background = getDrawable(R.drawable.bg_pill_white, theme)
+            background = getDrawable(R.drawable.bg_pill_white)
         }
         elevation = dp(2).toFloat()
         setPadding(dp(14), dp(9), dp(14), dp(9))
@@ -146,7 +146,7 @@ class SettingsActivity : Activity() {
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = getDrawable(R.drawable.bg_card, theme)
+        background = getDrawable(R.drawable.bg_card)
         elevation = dp(2).toFloat()
         setPadding(dp(16), dp(16), dp(16), dp(16))
         layoutParams = LinearLayout.LayoutParams(
@@ -198,7 +198,7 @@ class SettingsActivity : Activity() {
         setTextColor(textColor)
         setHintTextColor(muted)
         typeface = vazirRegular
-        background = getDrawable(R.drawable.bg_input, theme)
+        background = getDrawable(R.drawable.bg_input)
         setPadding(dp(14), dp(11), dp(14), dp(11))
         inputType = when {
             password -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -222,13 +222,13 @@ class SettingsActivity : Activity() {
         gravity = Gravity.CENTER
         if (color == accent) {
             setTextColor(Color.WHITE)
-            background = getDrawable(R.drawable.bg_pill_primary, theme)
+            background = getDrawable(R.drawable.bg_pill_primary)
         } else if (color == teal) {
             setTextColor(textColor)
-            background = getDrawable(R.drawable.bg_pill_cyan, theme)
+            background = getDrawable(R.drawable.bg_pill_cyan)
         } else {
             setTextColor(textColor)
-            background = getDrawable(R.drawable.bg_pill_white, theme)
+            background = getDrawable(R.drawable.bg_pill_white)
         }
         elevation = dp(2).toFloat()
         setPadding(dp(14), dp(11), dp(14), dp(11))
@@ -282,7 +282,7 @@ class SettingsActivity : Activity() {
         // Purple summary card
         val summary = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = getDrawable(R.drawable.bg_dashboard, theme)
+            background = getDrawable(R.drawable.bg_dashboard)
             elevation = dp(4).toFloat()
             setPadding(dp(18), dp(16), dp(18), dp(16))
             layoutParams = LinearLayout.LayoutParams(
@@ -731,7 +731,7 @@ class SettingsActivity : Activity() {
     private fun addPermRow(titleText: String, granted: Boolean, extra: String?, action: () -> Unit) {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = getDrawable(R.drawable.bg_input, theme)
+            background = getDrawable(R.drawable.bg_input)
             elevation = dp(1).toFloat()
             setPadding(dp(14), dp(11), dp(14), dp(11))
             setOnClickListener { action() }

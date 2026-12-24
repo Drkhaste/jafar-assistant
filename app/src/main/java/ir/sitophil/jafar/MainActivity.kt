@@ -173,7 +173,7 @@ class MainActivity : Activity(), ToolBridge, ChatEngine.Listener {
         setTextColor(color)
         typeface = typeface(weight)
         gravity = Gravity.CENTER
-        background = getDrawable(bgRes, theme)
+        background = getDrawable(bgRes)
         setPadding(dp(16), dp(10), dp(16), dp(10))
         elevation = dp(2).toFloat()
         setOnClickListener { action() }
@@ -184,7 +184,7 @@ class MainActivity : Activity(), ToolBridge, ChatEngine.Listener {
         textSize = 17f
         setTextColor(Color.WHITE)
         gravity = Gravity.CENTER
-        background = getDrawable(R.drawable.bg_circle_translucent, theme)
+        background = getDrawable(R.drawable.bg_circle_translucent)
         layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
         setOnClickListener { action() }
     }
@@ -219,7 +219,7 @@ class MainActivity : Activity(), ToolBridge, ChatEngine.Listener {
         // ================= Dashboard gradient card =================
         val dashboard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = getDrawable(R.drawable.bg_dashboard, theme)
+            background = getDrawable(R.drawable.bg_dashboard)
             elevation = dp(6).toFloat()
             setPadding(dp(18), dp(16), dp(18), dp(16))
         }
@@ -251,8 +251,8 @@ class MainActivity : Activity(), ToolBridge, ChatEngine.Listener {
         }
         titleBox.addView(headerStatus)
         topRow.addView(titleBox, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        topRow.addView(circleButton("؟") { showGuide() })
-        topRow.addView(circleButton("⚙") {
+        topRow.addView(circleButton("؟", 38) { showGuide() })
+        topRow.addView(circleButton("⚙", 38) {
             startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             marginStart = dp(8)
@@ -322,7 +322,7 @@ class MainActivity : Activity(), ToolBridge, ChatEngine.Listener {
         tasks.forEachIndexed { i, t ->
             val cardView = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = getDrawable(R.drawable.bg_purple_card, theme)
+                background = getDrawable(R.drawable.bg_purple_card)
                 elevation = dp(3).toFloat()
                 setPadding(dp(14), dp(12), dp(14), dp(12))
                 layoutParams = LinearLayout.LayoutParams(dp(146), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
@@ -372,7 +372,7 @@ class MainActivity : Activity(), ToolBridge, ChatEngine.Listener {
         val composer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = getDrawable(R.drawable.bg_composer, theme)
+            background = getDrawable(R.drawable.bg_composer)
             elevation = dp(4).toFloat()
             setPadding(dp(6), dp(6), dp(6), dp(6))
         }
@@ -382,7 +382,7 @@ class MainActivity : Activity(), ToolBridge, ChatEngine.Listener {
             setTextColor(textPrimary)
             typeface = vazirBold
             gravity = Gravity.CENTER
-            background = getDrawable(R.drawable.bg_circle_cyan, theme)
+            background = getDrawable(R.drawable.bg_circle_cyan)
             elevation = dp(2).toFloat()
             contentDescription = "ضبط صدا"
             layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
@@ -572,7 +572,7 @@ class MainActivity : Activity(), ToolBridge, ChatEngine.Listener {
         }
         micButton.text = label
         micButton.setTextColor(color)
-        micButton.background = getDrawable(bgRes, theme)
+        micButton.background = getDrawable(bgRes)
     }
 
     private fun showGuide() {
@@ -986,7 +986,7 @@ class MainActivity : Activity(), ToolBridge, ChatEngine.Listener {
                 setImageBitmap(bmp)
                 adjustViewBounds = true
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                background = getDrawable(R.drawable.bg_card, theme)
+                background = getDrawable(R.drawable.bg_card)
                 elevation = dp(2).toFloat()
                 setPadding(dp(6), dp(6), dp(6), dp(6))
                 maxWidth = (resources.displayMetrics.widthPixels * 0.88).toInt()
