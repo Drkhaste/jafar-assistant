@@ -8,7 +8,6 @@ import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -19,10 +18,10 @@ import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.text.InputType
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -32,6 +31,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import java.util.Calendar
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
@@ -71,15 +71,22 @@ class MainActivity : Activity(), ToolBridge, ChatEngine.Listener {
 
     private val wakeRunnable = Runnable { ensureWake() }
 
-    private val bg = 0xFF0B1020.toInt()
-    private val surface = 0xFF141A2E.toInt()
-    private val surface2 = 0xFF1E2433.toInt()
-    private val accent = 0xFF4F46E5.toInt()
-    private val teal = 0xFF0D9488.toInt()
-    private val textColor = 0xFFF8FAFC.toInt()
-    private val muted = 0xFF94A3B8.toInt()
-    private val danger = 0xFFEF4444.toInt()
-    private val okColor = 0xFF22C55E.toInt()
+    // Palette
+    private val bg = 0xFFE7EEF5.toInt()
+    private val card = 0xFFF8FAFD.toInt()
+    private val primary = 0xFF5135C9.toInt()
+    private val deep = 0xFF3921A8.toInt()
+    private val light = 0xFF7160E8.toInt()
+    private val cyan = 0xFF19C5E8.toInt()
+    private val textPrimary = 0xFF17213D.toInt()
+    private val secondary = 0xFF8994AA.toInt()
+    private val border = 0xFFE5EAF2.toInt()
+    private val danger = 0xFFE5484D.toInt()
+
+    private val vazirRegular: Typeface by lazy { resources.getFont(R.font.vazirmatn_regular) }
+    private val vazirMedium: Typeface by lazy { resources.getFont(R.font.vazirmatn_medium) }
+    private val vazirSemi: Typeface by lazy { resources.getFont(R.font.vazirmatn_semibold) }
+    private val vazirBold: Typeface by lazy { resources.getFont(R.font.vazirmatn_bold) }
 
     // ---- lifecycle --------------------------------------------------------------------------
 
@@ -117,7 +124,7 @@ class MainActivity : Activity(), ToolBridge, ChatEngine.Listener {
     override fun onResume() {
         super.onResume()
         updateHeaderStatus()
-        if (mainHandler != null) mainHandler.postDelayed({ ensureWake() }, 600)
+        mainHandler.postDelayed({ ensureWake() }, 600)
     }
 
     override fun onPause() {
@@ -143,25 +150,62 @@ class MainActivity : Activity(), ToolBridge, ChatEngine.Listener {
         super.onDestroy()
     }
 
-    // ---- UI construction --------------------------------------------------------------------
+    // ---- UI helpers -------------------------------------------------------------------------
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
-    private fun shape(color: Int, radiusDp: Float = 18f): GradientDrawable = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radiusDp.toInt()).toFloat()
+    private fun typeface(weight: Int): Typeface = when (weight) {
+        500 -> vazirMedium
+        600 -> vazirSemi
+        700 -> vazirBold
+        else -> vazirRegular
     }
 
-    private fun chip(label: String, color: Int, textSize: Float = 13f, action: () -> Unit): TextView =
-        TextView(this).apply {
-            text = label
-            this.textSize = textSize
-            setTextColor(textColor)
-            gravity = Gravity.CENTER
-            background = shape(color, 22f)
-            setPadding(dp(14), dp(9), dp(14), dp(9))
-            setOnClickListener { action() }
-        }
+    private fun pill(
+        label: String,
+        bgRes: Int,
+        color: Int,
+        weight: Int = 600,
+        action: () -> Unit
+    ): TextView = TextView(this).apply {
+        text = label
+        textSize = 13f
+        setTextColor(color)
+        typeface = typeface(weight)
+        gravity = Gravity.CENTER
+        background = getDrawable(bgRes, theme)
+        setPadding(dp(16), dp(10), dp(16), dp(10))
+        elevation = dp(2).toFloat()
+        setOnClickListener { action() }
+    }
+
+    private fun circleButton(label: String, sizeDp: Int, action: () -> Unit): TextView = TextView(this).apply {
+        text = label
+        textSize = 17f
+        setTextColor(Color.WHITE)
+        gravity = Gravity.CENTER
+        background = getDrawable(R.drawable.bg_circle_translucent, theme)
+        layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
+        setOnClickListener { action() }
+    }
+
+    private fun fadeInUp(view: View, delay: Long = 0L) {
+        view.alpha = 0f
+        view.translationY = dp(10).toFloat()
+        view.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setStartDelay(delay)
+            .setDuration(320)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
+    }
+
+    private fun toPersianDigits(s: String): String = buildString {
+        for (c in s) append(if (c in '0'..'9') '۰' + (c - '0') else c)
+    }
+
+    // ---- UI construction --------------------------------------------------------------------
 
     private fun buildUi() {
         val root = LinearLayout(this).apply {
@@ -169,69 +213,151 @@ class MainActivity : Activity(), ToolBridge, ChatEngine.Listener {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             fitsSystemWindows = true
             setBackgroundColor(bg)
-            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setPadding(dp(16), dp(8), dp(16), dp(10))
         }
 
-        // Header
-        val header = LinearLayout(this).apply {
+        // ================= Dashboard gradient card =================
+        val dashboard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = getDrawable(R.drawable.bg_dashboard, theme)
+            elevation = dp(6).toFloat()
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+        }
+
+        val topRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val titleBox = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
+        val titleBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         titleBox.addView(TextView(this).apply {
-            text = "✨ ${cfg.assistantName}"
-            textSize = 22f
-            setTextColor(textColor)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            text = "سلام 👋"
+            textSize = 12.5f
+            setTextColor(0xD9FFFFFF.toInt())
+            typeface = vazirMedium
+        })
+        titleBox.addView(TextView(this).apply {
+            text = "من ${cfg.assistantName} هستم"
+            textSize = 21f
+            setTextColor(Color.WHITE)
+            typeface = vazirBold
+            setPadding(0, dp(1), 0, dp(2))
         })
         headerStatus = TextView(this).apply {
             text = "آماده"
-            textSize = 12f
-            setTextColor(muted)
+            textSize = 11.5f
+            setTextColor(0xD9FFFFFF.toInt())
+            typeface = vazirRegular
             maxLines = 1
         }
         titleBox.addView(headerStatus)
-        header.addView(titleBox, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        header.addView(chip("گفتگوی تازه", surface2, 12f) { newChat() })
-        header.addView(chip("⚙", surface2, 16f) {
+        topRow.addView(titleBox, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        topRow.addView(circleButton("؟") { showGuide() })
+        topRow.addView(circleButton("⚙") {
             startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             marginStart = dp(8)
         })
-        root.addView(header)
+        dashboard.addView(topRow)
 
-        // Suggestions
-        val suggestions = HorizontalScrollView(this).apply {
+        // Weekly calendar strip: white circular selectors, purple ring for today
+        addWeekStrip(dashboard)
+
+        // Quick action pills inside dashboard
+        val dashActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(14) }
+        }
+        dashActions.addView(
+            pill("🎤 شروع گفتگو", R.drawable.bg_pill_cyan, textPrimary, 700) { startListening() },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        )
+        dashActions.addView(
+            pill("گفتگوی تازه", R.drawable.bg_pill_translucent, Color.WHITE, 600) { newChat() },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                marginStart = dp(8)
+            }
+        )
+        dashboard.addView(dashActions)
+
+        root.addView(dashboard)
+        fadeInUp(dashboard)
+
+        // ================= Quick task cards (purple surfaces) =================
+        val sectionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(14); bottomMargin = dp(8) }
+        }
+        sectionRow.addView(TextView(this).apply {
+            text = "دسترسی سریع"
+            textSize = 14.5f
+            setTextColor(textPrimary)
+            typeface = vazirSemi
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        sectionRow.addView(TextView(this).apply {
+            text = "برای اجرا لمس کن"
+            textSize = 11f
+            setTextColor(secondary)
+            typeface = vazirRegular
+        })
+        root.addView(sectionRow)
+
+        val taskScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
-        val chipRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(8), 0, dp(4))
-        }
-        val samples = listOf(
-            "آلارم ۷ صبح",
-            "اسکرین‌شات لپ‌تاپ",
-            "عکس‌های اخیر",
-            "ساعت چنده؟",
-            "تایمر ۵ دقیقه",
-            "فایل‌های دانلود"
+        val taskRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val tasks = listOf(
+            Quad("⏰", "آلارم صبح", "۷:۳۰ بیدارم کن", "آلارم ۷ و نیم صبح بذار"),
+            Quad("💻", "اسکرین‌شات", "از لپ‌تاپ", "اسکرینشات لپتاپ"),
+            Quad("🖼", "گالری عکس", "آخرین عکس‌ها", "عکس‌های اخیر"),
+            Quad("📂", "مدیریت فایل", "پوشه دانلود", "فایل‌های دانلود"),
+            Quad("🕐", "ساعت و تاریخ", "الان چنده؟", "ساعت چنده؟")
         )
-        samples.forEachIndexed { i, s ->
-            chipRow.addView(chip(s, surface) { sendText(s) }, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { if (i > 0) marginEnd = dp(8) })
+        tasks.forEachIndexed { i, t ->
+            val cardView = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = getDrawable(R.drawable.bg_purple_card, theme)
+                elevation = dp(3).toFloat()
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                layoutParams = LinearLayout.LayoutParams(dp(146), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    if (i > 0) marginEnd = dp(10)
+                }
+                setOnClickListener { sendText(t.prompt) }
+            }
+            cardView.addView(TextView(this).apply {
+                text = t.icon
+                textSize = 21f
+            })
+            cardView.addView(TextView(this).apply {
+                text = t.title
+                textSize = 13.5f
+                setTextColor(Color.WHITE)
+                typeface = vazirSemi
+                setPadding(0, dp(6), 0, dp(1))
+            })
+            cardView.addView(TextView(this).apply {
+                text = t.subtitle
+                textSize = 11f
+                setTextColor(0xCFFFFFFF.toInt())
+                typeface = vazirRegular
+            })
+            taskRow.addView(cardView)
+            fadeInUp(cardView, delay = 60L * (i + 1))
         }
-        suggestions.addView(chipRow)
-        root.addView(suggestions)
+        taskScroll.addView(taskRow)
+        root.addView(taskScroll)
 
-        // Chat log
+        // ================= Chat log =================
         log = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(2), dp(4), dp(2), dp(8))
+            setPadding(dp(2), dp(4), dp(2), dp(10))
         }
         scroll = ScrollView(this).apply {
             isFillViewport = false
@@ -240,33 +366,40 @@ class MainActivity : Activity(), ToolBridge, ChatEngine.Listener {
         }
         root.addView(scroll, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        ).apply { topMargin = dp(4); bottomMargin = dp(6) })
+        ).apply { topMargin = dp(6); bottomMargin = dp(8) })
 
-        // Input bar
-        val bar = LinearLayout(this).apply {
+        // ================= Composer =================
+        val composer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.BOTTOM or Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = getDrawable(R.drawable.bg_composer, theme)
+            elevation = dp(4).toFloat()
+            setPadding(dp(6), dp(6), dp(6), dp(6))
         }
         micButton = TextView(this).apply {
             text = "🎤"
-            textSize = 22f
-            setTextColor(Color.WHITE)
+            textSize = 19f
+            setTextColor(textPrimary)
+            typeface = vazirBold
             gravity = Gravity.CENTER
-            background = shape(teal, 26f)
+            background = getDrawable(R.drawable.bg_circle_cyan, theme)
+            elevation = dp(2).toFloat()
             contentDescription = "ضبط صدا"
+            layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
             setOnClickListener { toggleListening() }
         }
-        bar.addView(micButton, LinearLayout.LayoutParams(dp(52), dp(52)))
+        composer.addView(micButton)
 
         input = EditText(this).apply {
             hint = "پیامت را بنویس یا بگو…"
-            textSize = 15f
-            setTextColor(textColor)
-            setHintTextColor(muted)
-            background = shape(surface2, 24f)
-            setPadding(dp(14), dp(11), dp(14), dp(11))
+            textSize = 14.5f
+            setTextColor(textPrimary)
+            setHintTextColor(secondary)
+            typeface = vazirRegular
+            background = null
+            setPadding(dp(12), dp(10), dp(12), dp(10))
             maxLines = 4
-            minHeight = dp(48)
+            minHeight = dp(44)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             imeOptions = EditorInfo.IME_ACTION_SEND
             layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -279,34 +412,85 @@ class MainActivity : Activity(), ToolBridge, ChatEngine.Listener {
                 }
             }
         }
-        bar.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-            marginStart = dp(8)
-            marginEnd = dp(8)
+        composer.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginStart = dp(4)
+            marginEnd = dp(4)
         })
 
-        val sendBtn = chip("ارسال", accent, 14f) { sendText(input.text.toString()) }
-        sendBtn.setPadding(dp(16), dp(13), dp(16), dp(13))
-        bar.addView(sendBtn)
-        root.addView(bar)
+        val sendBtn = pill("ارسال", R.drawable.bg_pill_primary, Color.WHITE, 700) {
+            sendText(input.text.toString())
+        }
+        sendBtn.setPadding(dp(16), dp(11), dp(16), dp(11))
+        composer.addView(sendBtn)
+        root.addView(composer)
 
         setContentView(root)
         updateMicUi()
     }
 
+    private data class Quad(val icon: String, val title: String, val subtitle: String, val prompt: String)
+
+    private fun addWeekStrip(parent: LinearLayout) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(16) }
+        }
+        val cal = Calendar.getInstance()
+        val offset = cal.get(Calendar.DAY_OF_WEEK) % 7 // Saturday = 0 ... Friday = 6
+        val labels = arrayOf("ش", "ی", "د", "س", "چ", "پ", "ج")
+        for (i in 0..6) {
+            val c = cal.clone() as Calendar
+            c.add(Calendar.DAY_OF_YEAR, i - offset)
+            val isToday = i == offset
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            cell.addView(TextView(this).apply {
+                text = labels[i]
+                textSize = 9.5f
+                setTextColor(0xCCFFFFFF.toInt())
+                typeface = vazirMedium
+                gravity = Gravity.CENTER
+            })
+            cell.addView(TextView(this).apply {
+                text = toPersianDigits(c.get(Calendar.DAY_OF_MONTH).toString())
+                textSize = 12.5f
+                setTextColor(if (isToday) primary else secondary)
+                typeface = if (isToday) vazirBold else vazirMedium
+                gravity = Gravity.CENTER
+                background = getDrawable(
+                    if (isToday) R.drawable.bg_circle_active else R.drawable.bg_circle_white,
+                    theme
+                )
+                layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply { topMargin = dp(4) }
+            })
+            row.addView(cell)
+        }
+        parent.addView(row)
+    }
+
     private fun makeBubble(content: CharSequence, mine: Boolean): TextView = TextView(this).apply {
         text = content
-        textSize = 15.5f
-        setTextColor(textColor)
+        textSize = 14.8f
+        setTextColor(if (mine) Color.WHITE else textPrimary)
+        typeface = if (mine) vazirMedium else vazirRegular
         setTextIsSelectable(true)
-        setLineSpacing(0f, 1.25f)
+        setLineSpacing(0f, 1.28f)
         gravity = Gravity.START
         textDirection = View.TEXT_DIRECTION_RTL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
-        background = shape(if (mine) accent else surface2, 18f).apply {
-            if (!mine) setStroke(dp(1), 0xFF2A3350.toInt())
-        }
-        setPadding(dp(14), dp(10), dp(14), dp(10))
+        background = getDrawable(
+            if (mine) R.drawable.bg_bubble_user else R.drawable.bg_bubble_assistant,
+            theme
+        )
+        setPadding(dp(14), dp(11), dp(14), dp(11))
         maxWidth = (resources.displayMetrics.widthPixels * 0.86).toInt()
+        elevation = dp(1).toFloat()
     }
 
     private fun bubble(content: CharSequence, mine: Boolean) {
@@ -315,8 +499,17 @@ class MainActivity : Activity(), ToolBridge, ChatEngine.Listener {
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply {
             gravity = if (mine) Gravity.START else Gravity.END
-            topMargin = dp(7)
+            topMargin = dp(8)
         })
+        v.alpha = 0f
+        v.scaleX = 0.96f
+        v.scaleY = 0.96f
+        v.translationY = dp(8).toFloat()
+        v.animate()
+            .alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+            .setDuration(230)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
         scrollToBottom()
     }
 
@@ -342,15 +535,18 @@ class MainActivity : Activity(), ToolBridge, ChatEngine.Listener {
         } else {
             val v = makeBubble(text, false).apply {
                 setTextIsSelectable(false)
-                setTextColor(muted)
-                textSize = 14f
+                setTextColor(secondary)
+                textSize = 13.5f
+                typeface = vazirMedium
             }
             log.addView(v, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply {
                 gravity = Gravity.END
-                topMargin = dp(7)
+                topMargin = dp(8)
             })
+            v.alpha = 0f
+            v.animate().alpha(1f).setDuration(200).start()
             typingBubble = v
         }
         scrollToBottom()
@@ -362,20 +558,39 @@ class MainActivity : Activity(), ToolBridge, ChatEngine.Listener {
             "openai" -> "سرویس OpenAI"
             else -> if (cfg.geminiBase.contains("googleapis.com")) "Gemini" else "Gemini از طریق تونل"
         }
-        val voice = if (cfg.offlineStt && cfg.hasVoskModel()) "آفلاین" else "آنلاین"
+        val voice = if (cfg.offlineStt && cfg.hasVoskModel()) "گفتار آفلاین" else "گفتار آنلاین"
         val wake = if (cfg.wakeEnabled && cfg.hasVoskModel()) " • بیداری فعال 🎧" else ""
-        headerStatus.text = "آماده • $provider • گفتار $voice$wake"
+        headerStatus.text = "$provider • $voice$wake"
     }
 
     private fun updateMicUi() {
         if (!::micButton.isInitialized) return
-        val (label, color) = when {
-            listening -> "⏹" to danger
-            busy -> "…" to surface2
-            else -> "🎤" to teal
+        val (label, bgRes, color) = when {
+            listening -> Triple("⏹", R.drawable.bg_circle_danger, Color.WHITE)
+            busy -> Triple("…", R.drawable.bg_circle_soft, secondary)
+            else -> Triple("🎤", R.drawable.bg_circle_cyan, textPrimary)
         }
         micButton.text = label
-        micButton.background = shape(color, 26f)
+        micButton.setTextColor(color)
+        micButton.background = getDrawable(bgRes, theme)
+    }
+
+    private fun showGuide() {
+        val msg = buildString {
+            appendLine("۱) آنلاین: در تنظیمات کلید رایگان Google AI Studio را وارد کن (مدل gemini-2.5-flash).")
+            appendLine("۲) ایران/تونل: Worker را با اسکریپت pc/worker/setup.sh یا setup.bat دیپلوی کن و آدرس /gemini و توکن را در تنظیمات بگذار.")
+            appendLine("۳) آفلاین: مدل گفتار فارسی Vosk را از تنظیمات دانلود کن و برای پاسخ‌های هوشمند آفلاین یک فایل Gemma .task انتخاب کن.")
+            appendLine("۴) بیداری: «بیداری با صدا» را روشن کن و مجوز میکروفون، اعلان و «نمایش روی سایر برنامه‌ها» را بده.")
+            appendLine("۵) لپ‌تاپ: یکی از اسکریپت‌های pc/run-agent-linux-macos.sh یا pc/run-agent-windows.bat را اجرا کن و آدرس رله/توکن را در تنظیمات وارد کن.")
+            appendLine("۶) تلگرام: اختیاری با pc/telegram_bot.py یا اسکریپت‌های run-telegram اجرا می‌شود.")
+            appendLine()
+            append("راهنمای کامل در فایل‌های README.md و پوشه docs در مخزن گیت‌هاب موجود است.")
+        }
+        AlertDialog.Builder(this, R.style.DialogTheme)
+            .setTitle("راهنمای سریع جعفر")
+            .setMessage(msg)
+            .setPositiveButton("متوجه شدم", null)
+            .show()
     }
 
     // ---- TTS --------------------------------------------------------------------------------
@@ -771,8 +986,9 @@ class MainActivity : Activity(), ToolBridge, ChatEngine.Listener {
                 setImageBitmap(bmp)
                 adjustViewBounds = true
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                background = shape(surface2, 14f)
-                setPadding(dp(4), dp(4), dp(4), dp(4))
+                background = getDrawable(R.drawable.bg_card, theme)
+                elevation = dp(2).toFloat()
+                setPadding(dp(6), dp(6), dp(6), dp(6))
                 maxWidth = (resources.displayMetrics.widthPixels * 0.88).toInt()
                 maxHeight = dp(520)
             }
@@ -782,6 +998,8 @@ class MainActivity : Activity(), ToolBridge, ChatEngine.Listener {
                 gravity = Gravity.END
                 topMargin = dp(8)
             })
+            iv.alpha = 0f
+            iv.animate().alpha(1f).setDuration(260).start()
             scrollToBottom()
         }
     }

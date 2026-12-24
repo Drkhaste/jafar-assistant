@@ -4,6 +4,24 @@
 
 > ⚠️ APK منتشرشده در ریلیز `latest` با کلید Debug امضا شده و برای استفاده شخصی/آزمون است. برای انتشار تجاری، کلید Release خودتان را اضافه کنید. حجم APK حدود ۱۱۰ مگابایت است چون کتابخانه‌های بومی MediaPipe (مدل لوکال) و Vosk داخل آن هستند.
 
+## 📚 مستندات کامل (پوشه `docs/`)
+
+| راهنما | فایل |
+|---|---|
+| نصب از صفر، مجوزها، ساخت محلی | [docs/INSTALL_FA.md](docs/INSTALL_FA.md) |
+| دانلود و مدیریت همه مدل‌ها (Gemini، Vosk، Gemma `.task`) | [docs/MODELS_FA.md](docs/MODELS_FA.md) |
+| دیپلوی آسان Cloudflare (اسکریپت و دستی) | [docs/CLOUDFLARE_FA.md](docs/CLOUDFLARE_FA.md) |
+| اجرای لپ‌تاپ روی لینوکس/مک/ویندوز + تلگرام | [docs/PC_AGENT_FA.md](docs/PC_AGENT_FA.md) |
+| آموزش استفاده، دستورات و بیداری صوتی | [docs/USAGE_FA.md](docs/USAGE_FA.md) |
+| عیب‌یابی جامع | [docs/TROUBLESHOOTING_FA.md](docs/TROUBLESHOOTING_FA.md) |
+
+## 🎨 طراحی و رابط کاربری
+
+- **پالت رنگی:** بنفش اصلی `#5135C9`، بنفش تیره `#3921A8`، بنفش روشن `#7160E8`، فیروزه‌ای `#19C5E8`، پس‌زمینه `#E7EEF5`، کارت `#F8FAFD`، متن اصلی `#17213D`، متن ثانویه `#8994AA`، حاشیه `#E5EAF2`.
+- **فونت:** **Vazirmatn (وزیر)** در چهار وزن Regular/Medium/SemiBold/Bold داخل اپ (فایل‌های TTF در `res/font`).
+- **چیدمان:** داشبورد با گرادیان بنفش، کارت‌های سفید با گوشه ۲۴–۲۸dp، کارت‌های تسک بنفش با متن سفید، انتخابگر روزهای هفته دایره‌ای سفید با حلقه بنفش برای امروز، دکمه‌های قرصی‌شکل با سایه ملایم، آیکون‌های مینیمال و انیمیشن‌های fade/scale ملایم.
+- **رابط جدید:** داشبورد بالا (نام/وضعیت/نوار هفته/شروع گفتگو)، کارت‌های دسترسی سریع، حباب‌های چت مدرن، نوار ورودی شیشه‌ای سفید، راهنمای سریع درون‌برنامه‌ای (`؟`) و کارت‌های راهنما/آموزش در تنظیمات.
+
 ---
 
 ## ✨ قابلیت‌ها
@@ -67,6 +85,17 @@ Worker دو کار انجام می‌دهد:
 - `/gemini/*` ← پروکسی احراز هویت‌شده به Gemini (دور زدن تحریم/فیلترینگ، مخفی کردن کلید در سرور)
 - `/relay` (و `/`) ← رله WebSocket بین گوشی و لپ‌تاپ
 
+**روش خودکار (پیشنهادی):**
+```bash
+# لینوکس / مک
+cd pc/worker && ./setup.sh
+
+# ویندوز
+cd pc\worker && setup.bat
+```
+اسکریپت خودش لاگین می‌کند، توکن امن می‌سازد، Worker را دیپلوی می‌کند و secretها را ست می‌کند و در آخر می‌گوید چه چیزهایی را در اپ وارد کنید.
+
+**روش دستی:**
 ```bash
 cd pc/worker
 npx wrangler login
@@ -77,6 +106,7 @@ npx wrangler secret put TOKEN            # توکن رله (اپ + pc/agent.py)
 npx wrangler secret put PROXY_TOKEN      # توکن تونل Gemini (اختیاری؛ اگر ندهی از TOKEN استفاده می‌شود)
 npx wrangler secret put GEMINI_API_KEY   # اختیاری: کلید Gemini را در ورکر نگه دار
 ```
+راهنمای کامل و روش داشبورد Cloudflare: [docs/CLOUDFLARE_FA.md](docs/CLOUDFLARE_FA.md)
 
 خروجی `wrangler deploy` یک آدرس مثل `https://jafar-relay.xxx.workers.dev` می‌دهد.
 
@@ -95,27 +125,37 @@ npx wrangler secret put GEMINI_API_KEY   # اختیاری: کلید Gemini را 
 
 ## 💻 اتصال لپ‌تاپ (PC Agent)
 
-روی لپ‌تاپ (لینوکس؛ برای Wayland/X11):
+**روش سریع با اسکریپت‌های آماده (لینوکس / مک / ویندوز):**
 
 ```bash
-pip install -r pc/requirements.txt
+# ۱) فایل تنظیمات را بساز و JAFAR_URL و JAFAR_TOKEN را داخلش بگذار
+cp pc/.env.example pc/.env
 
-JAFAR_URL=wss://jafar-relay.xxx.workers.dev \
-JAFAR_TOKEN=<همان TOKEN ورکر> \
-python pc/agent.py
+# ۲) لینوکس / مک:
+./pc/run-agent-linux-macos.sh
+
+# ویندوز:
+pc\run-agent-windows.bat
 ```
 
-- اگر خروجی `connected to relay` دیدید، در تنظیمات اپ دکمه **«🔌 تست اتصال لپ‌تاپ»** را بزنید.
-- می‌توانید این دستور را در یک systemd user service یا `tmux` بگذارید تا همیشه وصل باشد.
-- در سشن گرافیکی (نه SSH بدون DISPLAY) اجرا شود تا اسکرین‌شات و باز کردن ترمینال/برنامه کار کند. اگر از SSH اجرا می‌کنید، `DISPLAY=:0` و `XAUTHORITY` کاربر گرافیکی را ست کنید.
+اسکریپت‌ها خودشان `.venv` می‌سازند، وابستگی‌ها را نصب می‌کنند و ایجنت را اجرا می‌کنند. اگر خروجی `connected to relay` دیدید، در تنظیمات اپ دکمه **«🔌 تست اتصال لپ‌تاپ»** را بزنید.
+
+**اجرای دستی:**
+```bash
+pip install -r pc/requirements.txt
+JAFAR_URL=wss://jafar-relay.xxx.workers.dev JAFAR_TOKEN=<TOKEN> python pc/agent.py
+```
+
+- برای اجرای همیشگی روی لینوکس از `pc/jafar-agent.service` (systemd user) استفاده کنید.
+- در سشن گرافیکی (نه SSH بدون DISPLAY) اجرا شود تا اسکرین‌شات و باز کردن ترمینال/برنامه کار کند.
+- راهنمای کامل لینوکس/مک/ویندوز، ایجنت‌ها، تلگرام و نکات Wayland/Windows: [docs/PC_AGENT_FA.md](docs/PC_AGENT_FA.md)
 
 ### ربات تلگرام (اختیاری)
 
 ```bash
-TELEGRAM_BOT_TOKEN=123456:ABC... \
-TELEGRAM_ALLOWED_CHAT_IDS=123456789 \
-GEMINI_API_KEY=<کلید Gemini> \
-python pc/telegram_bot.py
+# مقادیر را در pc/.env بگذار، سپس:
+./pc/run-telegram-linux-macos.sh    # لینوکس / مک
+pc\run-telegram-windows.bat         # ویندوز
 ```
 
 - اول به ربات پیام بدهید و با `/id` شناسه چت را بگیرید (اگر موقتاً در `TELEGRAM_ALLOWED_CHAT_IDS` نباشد پاسخ نمی‌دهد؛ شناسه‌تان را از `@userinfobot` هم می‌توانید بگیرید).
@@ -127,9 +167,14 @@ python pc/telegram_bot.py
 
 ### ۱) گفتار آفلاین (Vosk)
 در **تنظیمات ← گفتار آفلاین و بیداری صوتی** دکمه **«⬇ دانلود مدل فارسی Vosk (~۶۰MB)»** را بزنید. مدل در حافظه داخلی اپ ذخیره و استخراج می‌شود و از آن به بعد تشخیص گفتار و بیداری کاملاً بدون اینترنت انجام می‌شود. گزینه «تشخیص گفتار آفلاین» را فعال نگه دارید.
+- مدل: `vosk-model-small-fa-0.5` — آدرس مستقیم: https://alphacephei.com/vosk/models/vosk-model-small-fa-0.5.zip
+- راهنمای نصب دستی و مدل بزرگ‌تر: [docs/MODELS_FA.md](docs/MODELS_FA.md)
 
 ### ۲) مدل زبانی روی گوشی (Gemma / MediaPipe)
-1. یک مدل با پسوند **`.task`** سازگار با MediaPipe GenAI تهیه کنید؛ مثل **Gemma 3 1B IT** نسخه‌های `int4` (از HuggingFace یا Kaggle؛ مدل‌های MediaPipe LLM Inference).
+1. یک مدل با پسوند **`.task`** سازگار با MediaPipe GenAI تهیه کنید؛ مثل **Gemma 3 1B IT int4**:
+   - مخزن رسمی (نیاز به پذیرش لایسنس/ورود HuggingFace): https://huggingface.co/litert-community/Gemma3-1B-IT (فایل `Gemma3-1B-IT_multi-prefill-seq_q4_ekv1280.task`)
+   - آینه عمومی تست (بدون لاگین، ~۵۵۵MB): https://huggingface.co/K4N4T/gemma3-1B-it-int4.task
+   - توضیح کامل گزینه‌ها، حجم و نکات عملکرد: [docs/MODELS_FA.md](docs/MODELS_FA.md)
 2. در **تنظیمات ← مدل لوکال روی گوشی** دکمه **«انتخاب فایل مدل .task»** را بزنید؛ فایل داخل حافظه اپ کپی می‌شود.
 3. در بخش هوش مصنوعی گزینه **«مدل لوکال روی گوشی»** را انتخاب و ذخیره کنید.
 
@@ -182,11 +227,18 @@ app/src/main/java/ir/sitophil/jafar/
   Tools.kt             تعریف ۲۴ ابزار + اجرای واقعی روی گوشی/لپ‌تاپ
   Vosk.kt / WakeService.kt  تشخیص گفتار آفلاین و سرویس بیداری
   Markdown.kt / Pc.kt / Prefs.kt
+  res/font/            فونت Vazirmatn (Regular/Medium/SemiBold/Bold)
 pc/
-  agent.py             ایجنت لپ‌تاپ (WebSocket relay)
+  agent.py             ایجنت لپ‌تاپ (WebSocket relay) — لینوکس/مک/ویندوز
   telegram_bot.py      ربات تلگرام + زبان طبیعی با Gemini
+  .env.example         نمونه تنظیمات محیطی لپ‌تاپ/تلگرام
+  run-agent-linux-macos.sh / run-telegram-linux-macos.sh
+  run-agent-windows.bat / run-telegram-windows.bat
+  jafar-agent.service  سرویس systemd کاربری برای اجرای همیشگی
   worker/worker.js     Cloudflare Worker (پروکسی Gemini + رله Durable Object)
-  worker/wrangler.toml
+  worker/wrangler.toml / package.json
+  worker/setup.sh / setup.bat   دیپلوی تعاملی خودکار Worker
+docs/                  مستندات کامل فارسی (نصب، مدل‌ها، Cloudflare، لپ‌تاپ، استفاده، عیب‌یابی)
 .github/workflows/build.yml   بیلد خودکار APK + انتشار ریلیز latest
 ```
 
@@ -195,7 +247,9 @@ pc/
 
 ---
 
-## 🧪 عیب‌یابی
+## 🧪 عیب‌یابی سریع
+
+> راهنمای کامل عیب‌یابی: [docs/TROUBLESHOOTING_FA.md](docs/TROUBLESHOOTING_FA.md)
 
 | مشکل | راه‌حل |
 |---|---|

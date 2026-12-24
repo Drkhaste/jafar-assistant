@@ -53,6 +53,25 @@ KNOWN_TOOLS = [
 
 _managed: dict[str, dict] = {}
 
+IS_WIN = os.name == "nt"
+IS_MAC = sys.platform == "darwin"
+
+
+def _q(value: str) -> str:
+    """Quote a shell argument for the current operating system."""
+    if IS_WIN:
+        return subprocess.list2cmdline([value])
+    return shlex.quote(value)
+
+
+def _new_process_kwargs(detached: bool = False) -> dict:
+    if IS_WIN:
+        flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        if detached:
+            flags |= getattr(subprocess, "DETACHED_PROCESS", 0)
+        return {"creationflags": flags}
+    return {"start_new_session": True}
+
 
 # ---------------------------------------------------------------------------------------------
 # State helpers
@@ -79,6 +98,18 @@ def _save_state() -> None:
 def _pid_alive(pid: int) -> bool:
     if not pid or pid <= 0:
         return False
+    if IS_WIN:
+        try:
+            import ctypes
+            handle = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)
+            if not handle:
+                return False
+            code = ctypes.c_ulong()
+            ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(code))
+            ctypes.windll.kernel32.CloseHandle(handle)
+            return code.value == 259  # STILL_ACTIVE
+        except Exception:
+            return False
     try:
         stat = Path(f"/proc/{pid}/stat").read_text()
         # last ')' closes the comm field
@@ -97,6 +128,15 @@ def _pid_alive(pid: int) -> bool:
 
 
 def _kill_pid(pid: int, sig: int) -> None:
+    if IS_WIN:
+        try:
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(pid)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5,
+            )
+            return
+        except Exception:
+            pass
     try:
         os.killpg(pid, sig)
     except Exception:
@@ -108,11 +148,14 @@ def _kill_pid(pid: int, sig: int) -> None:
 
 def _desktop_env() -> dict:
     env = os.environ.copy()
-    # If agent was started from a systemd service/ssh without display vars, try common defaults.
-    if not env.get("DISPLAY") and Path("/tmp/.X11-unix/X0").exists():
-        env.setdefault("DISPLAY", ":0")
-    if not env.get("XDG_RUNTIME_DIR") and Path(f"/run/user/{os.getuid()}").is_dir():
-        env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+    if not IS_WIN and not IS_MAC:
+        # If agent was started from a systemd service/ssh without display vars, try common defaults.
+        if not env.get("DISPLAY") and Path("/tmp/.X11-unix/X0").exists():
+            env.setdefault("DISPLAY", ":0")
+        if hasattr(os, "getuid"):
+            runtime = Path(f"/run/user/{os.getuid()}")
+            if not env.get("XDG_RUNTIME_DIR") and runtime.is_dir():
+                env.setdefault("XDG_RUNTIME_DIR", str(runtime))
     return env
 
 
@@ -122,9 +165,19 @@ def _spawn_detached(argv: list[str]) -> subprocess.Popen:
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
-        start_new_session=True,
         env=_desktop_env(),
+        **_new_process_kwargs(detached=True),
     )
+
+
+def _open_target(target: str) -> None:
+    """Open a file/folder/URL with the OS default handler."""
+    if IS_WIN:
+        os.startfile(target)  # type: ignore[attr-defined]
+    elif IS_MAC:
+        _spawn_detached(["open", target])
+    else:
+        _spawn_detached([shutil.which("xdg-open") or "xdg-open", target])
 
 
 # ---------------------------------------------------------------------------------------------
@@ -146,7 +199,7 @@ async def run_shell(command: str, cwd: str | None = None, timeout: float | None 
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT,
-            start_new_session=True,
+            **_new_process_kwargs(),
         )
     except Exception as exc:
         return {"ok": False, "error": f"اجرای دستور ناموفق بود: {exc}"}
@@ -192,30 +245,37 @@ def open_app(app: str) -> dict:
     app = (app or "").strip()
     if not app:
         return {"ok": False, "error": "نام برنامه یا مسیر مشخص نیست."}
-    env = _desktop_env()
     try:
         expanded = Path(app).expanduser()
         if expanded.exists():
-            _spawn_detached(["xdg-open", str(expanded)])
+            _open_target(str(expanded))
             return {"ok": True, "out": f"فایل/پوشه «{expanded}» باز شد."}
         if "://" in app:
-            _spawn_detached(["xdg-open", app])
+            _open_target(app)
             return {"ok": True, "out": f"لینک «{app}» باز شد."}
         exe = shutil.which(app)
         if exe:
             _spawn_detached([exe])
             return {"ok": True, "out": f"برنامه «{app}» اجرا شد."}
+        if IS_WIN:
+            subprocess.Popen(
+                f'start "" "{app}"', shell=True,
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            return {"ok": True, "out": f"درخواست باز کردن «{app}» ارسال شد."}
+        if IS_MAC:
+            _spawn_detached(["open", "-a", app])
+            return {"ok": True, "out": f"درخواست باز کردن «{app}» ارسال شد."}
         xdg = shutil.which("xdg-open")
         if xdg:
-            # let xdg-open / desktop environment resolve the app name or command
             subprocess.Popen(
                 xdg + " " + shlex.quote(app),
                 shell=True,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                start_new_session=True,
-                env=env,
+                env=_desktop_env(),
+                **_new_process_kwargs(detached=True),
             )
             return {"ok": True, "out": f"درخواست باز کردن «{app}» ارسال شد."}
         return {"ok": False, "error": "برنامه پیدا نشد و xdg-open هم نصب نیست."}
@@ -225,6 +285,33 @@ def open_app(app: str) -> dict:
 
 def open_terminal(command: str = "") -> dict:
     command = (command or "").strip()
+    if IS_WIN:
+        try:
+            if shutil.which("wt.exe") or shutil.which("wt"):
+                wt = shutil.which("wt.exe") or shutil.which("wt")
+                argv = [wt, "cmd.exe", "/k", command] if command else [wt]
+                _spawn_detached(argv)
+            else:
+                argv = ["cmd.exe", "/c", "start", "", "cmd.exe", "/k", command] if command else \
+                    ["cmd.exe", "/c", "start", "", "cmd.exe"]
+                _spawn_detached(argv)
+            return {"ok": True, "out": "ترمینال ویندوز باز شد."}
+        except Exception as exc:
+            return {"ok": False, "error": f"ترمینال ویندوز باز نشد: {exc}"}
+    if IS_MAC:
+        try:
+            STATE_DIR.mkdir(parents=True, exist_ok=True)
+            script = STATE_DIR / f"terminal-{uuid.uuid4().hex[:8]}.command"
+            body = "#!/bin/bash\n"
+            if command:
+                body += f"{command}\necho\necho '--- دستور تمام شد؛ Enter برای بستن ---'\nread -n 1 -s -r\n"
+            body += "exec bash\n"
+            script.write_text(body, encoding="utf-8")
+            script.chmod(0o755)
+            _spawn_detached(["open", "-a", "Terminal", str(script)])
+            return {"ok": True, "out": "ترمینال مک باز شد."}
+        except Exception as exc:
+            return {"ok": False, "error": f"ترمینال مک باز نشد: {exc}"}
     if command:
         inner = f"{command}; echo; echo '--- دستور تمام شد؛ Enter برای بستن ---'; exec bash"
     else:
@@ -266,7 +353,8 @@ def open_terminal(command: str = "") -> dict:
 def list_agents() -> dict:
     installed = [t for t in KNOWN_TOOLS if shutil.which(t)]
     # A few extra commands that are useful even if not in KNOWN_TOOLS
-    extra = [t for t in ["bash", "tmux", "git", "node", "python3"] if shutil.which(t)]
+    extra_names = ["cmd", "powershell", "git", "node", "python"] if IS_WIN else ["bash", "tmux", "git", "node", "python3"]
+    extra = [t for t in extra_names if shutil.which(t)]
     agents = []
     lines = ["ایجنت‌های مدیریت‌شده:"]
     if not _managed:
@@ -289,23 +377,37 @@ def list_agents() -> dict:
         )
     # Also show external coding-agent processes running on the machine
     external = []
+    markers = ["opencode", "hermes", "claude", "codex", "aider", "cursor-agent"]
     try:
-        ps = subprocess.run(
-            ["ps", "-eo", "pid=,etime=,args="],
-            capture_output=True, text=True, timeout=3,
-        ).stdout.splitlines()
-        for line in ps:
-            parts = line.strip().split(None, 2)
-            if len(parts) < 3:
-                continue
-            pid_s, etime, args = parts
-            low = args.lower()
-            if any(k in low for k in ["opencode", "hermes", "claude", "codex", "aider", "cursor-agent"]):
-                if "ps -eo" in low or "agent.py" in low or "telegram_bot.py" in low:
+        if IS_WIN:
+            out = subprocess.run(
+                ["tasklist", "/FO", "CSV", "/NH"],
+                capture_output=True, text=True, timeout=4,
+            ).stdout.splitlines()
+            for line in out:
+                cols = [c.strip('"') for c in line.split('","')]
+                if len(cols) < 2:
                     continue
-                if any(str(a.get("pid")) == pid_s for a in agents):
+                name = cols[0].strip('"')
+                pid_s = cols[1].strip('"')
+                low = name.lower()
+                if any(k in low for k in markers) and not any(str(a.get("pid")) == pid_s for a in agents):
+                    external.append(f"- pid={pid_s} | {name}")
+        else:
+            ps_cmd = ["ps", "-axo", "pid=,etime=,command="] if IS_MAC else ["ps", "-eo", "pid=,etime=,args="]
+            ps = subprocess.run(ps_cmd, capture_output=True, text=True, timeout=3).stdout.splitlines()
+            for line in ps:
+                parts = line.strip().split(None, 2)
+                if len(parts) < 3:
                     continue
-                external.append(f"- pid={pid_s} زمان={etime} | {args[:180]}")
+                pid_s, etime, args = parts
+                low = args.lower()
+                if any(k in low for k in markers):
+                    if "ps -axo" in low or "ps -eo" in low or "agent.py" in low or "telegram_bot.py" in low:
+                        continue
+                    if any(str(a.get("pid")) == pid_s for a in agents):
+                        continue
+                    external.append(f"- pid={pid_s} زمان={etime} | {args[:180]}")
     except Exception:
         pass
     if external:
@@ -332,7 +434,7 @@ def _agent_command(kind: str, prompt: str, command: str) -> tuple[str | None, st
     if command:
         return command, ""
     low = (kind or "opencode").lower()
-    q = shlex.quote
+    q = _q
 
     if low in ("shell", "bash", "sh", "terminal"):
         if not prompt:
@@ -406,8 +508,8 @@ async def start_agent(kind: str, prompt: str = "", command: str = "", cwd: str =
             stdin=asyncio.subprocess.DEVNULL,
             stdout=log_file,
             stderr=asyncio.subprocess.STDOUT,
-            start_new_session=True,
             env=_desktop_env(),
+            **_new_process_kwargs(),
         )
         log_file.close()
     except Exception as exc:
@@ -482,46 +584,74 @@ def agent_log(agent_id: str) -> dict:
 
 def sysinfo() -> dict:
     try:
-        hostname = os.uname().nodename
+        hostname = platform.node() or os.uname().nodename
     except Exception:
         hostname = "?"
     try:
-        uptime_s = float(Path("/proc/uptime").read_text().split()[0])
-        up = f"{int(uptime_s // 86400)}d {int((uptime_s % 86400) // 3600)}h {int((uptime_s % 3600) // 60)}m"
+        import psutil  # type: ignore
     except Exception:
-        up = "?"
+        psutil = None
+
+    up = "?"
     mem = ""
+    load = "?"
+    disk_txt = "?"
+    if psutil is not None:
+        try:
+            uptime_s = max(0.0, time.time() - psutil.boot_time())
+            up = f"{int(uptime_s // 86400)}d {int((uptime_s % 86400) // 3600)}h {int((uptime_s % 3600) // 60)}m"
+            vm = psutil.virtual_memory()
+            mem = f"{vm.available / 1024 / 1024 / 1024:.1f} GB آزاد از {vm.total / 1024 / 1024 / 1024:.1f} GB"
+            try:
+                disk = psutil.disk_usage(str(Path.home()))
+                disk_txt = f"{disk.free / 1e9:.1f} GB آزاد از {disk.total / 1e9:.1f} GB"
+            except Exception:
+                pass
+        except Exception:
+            pass
+    if up == "?":
+        try:
+            uptime_s = float(Path("/proc/uptime").read_text().split()[0])
+            up = f"{int(uptime_s // 86400)}d {int((uptime_s % 86400) // 3600)}h {int((uptime_s % 3600) // 60)}m"
+        except Exception:
+            pass
+    if not mem:
+        try:
+            kv = {}
+            for line in Path("/proc/meminfo").read_text().splitlines():
+                parts = line.split()
+                if len(parts) >= 2:
+                    kv[parts[0].rstrip(":")] = int(parts[1])
+            total = kv.get("MemTotal", 0)
+            avail = kv.get("MemAvailable", 0)
+            if total:
+                mem = f"{avail / 1024 / 1024:.1f} GB آزاد از {total / 1024 / 1024:.1f} GB"
+        except Exception:
+            pass
     try:
-        kv = {}
-        for line in Path("/proc/meminfo").read_text().splitlines():
-            parts = line.split()
-            if len(parts) >= 2:
-                kv[parts[0].rstrip(":")] = int(parts[1])
-        total = kv.get("MemTotal", 0)
-        avail = kv.get("MemAvailable", 0)
-        if total:
-            mem = f"{avail / 1024 / 1024:.1f} GB آزاد از {total / 1024 / 1024:.1f} GB"
+        if hasattr(os, "getloadavg"):
+            load = "%.2f %.2f %.2f" % os.getloadavg()
     except Exception:
         pass
-    try:
-        load = "%.2f %.2f %.2f" % os.getloadavg()
-    except Exception:
-        load = "?"
-    try:
-        disk = shutil.disk_usage(str(Path.home()))
-        disk_txt = f"{disk.free / 1e9:.1f} GB آزاد از {disk.total / 1e9:.1f} GB"
-    except Exception:
-        disk_txt = "?"
+    if disk_txt == "?":
+        try:
+            disk = shutil.disk_usage(str(Path.home()))
+            disk_txt = f"{disk.free / 1e9:.1f} GB آزاد از {disk.total / 1e9:.1f} GB"
+        except Exception:
+            disk_txt = "?"
+    display = os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY") or ""
+    if not display and (IS_WIN or IS_MAC):
+        display = "دسکتاپ"
     info = {
         "hostname": hostname,
         "system": f"{platform.system()} {platform.release()} ({platform.machine()})",
-        "user": os.environ.get("USER") or os.environ.get("LOGNAME") or "?",
+        "user": os.environ.get("USER") or os.environ.get("USERNAME") or os.environ.get("LOGNAME") or "?",
         "uptime": up,
         "memory": mem or "?",
         "load": load,
         "cpus": os.cpu_count(),
         "disk_home": disk_txt,
-        "display": os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY") or "",
+        "display": display,
     }
     out = (
         f"🖥 {info['hostname']} — {info['system']}\n"
@@ -533,7 +663,6 @@ def sysinfo() -> dict:
         f"🪟 نمایش: {info['display'] or 'ندارد (headless)'}"
     )
     return {"ok": True, "out": out, "info": info}
-
 
 # ---------------------------------------------------------------------------------------------
 # Dispatcher

@@ -4,33 +4,33 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- glowing ring -->
+    <!-- soft glow ring -->
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#0D9488"
-        android:strokeWidth="3"
-        android:pathData="M42,66 A20,20 0 1,1 66,66" />
+        android:strokeColor="#19C5E8"
+        android:strokeWidth="3.2"
+        android:pathData="M40,68 A22,22 0 1,1 68,68" />
     <!-- microphone -->
     <path
-        android:fillColor="#F8FAFC"
-        android:pathData="M54,36 m-8,0 a8,8 0 0,1 16,0 v14 a8,8 0 0,1 -16,0 z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,34 m-8.5,0 a8.5,8.5 0 0,1 17,0 v15 a8.5,8.5 0 0,1 -17,0 z" />
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#4F46E5"
+        android:strokeColor="#E7EEF5"
         android:strokeWidth="3.5"
         android:strokeLineCap="round"
-        android:pathData="M41,50 a13,13 0 0,0 26,0" />
+        android:pathData="M40.5,49 a13.5,13.5 0 0,0 27,0" />
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#4F46E5"
+        android:strokeColor="#E7EEF5"
         android:strokeWidth="3.5"
         android:strokeLineCap="round"
-        android:pathData="M54,63 v7" />
-    <!-- spark -->
+        android:pathData="M54,63 v8" />
+    <!-- cyan spark -->
     <path
-        android:fillColor="#22D3EE"
-        android:pathData="M74,36 l2.2,5.8 5.8,2.2 -5.8,2.2 -2.2,5.8 -2.2,-5.8 -5.8,-2.2 5.8,-2.2 z" />
+        android:fillColor="#19C5E8"
+        android:pathData="M75,35 l2.4,6.2 6.2,2.4 -6.2,2.4 -2.4,6.2 -2.4,-6.2 -6.2,-2.4 6.2,-2.4 z" />
     <path
-        android:fillColor="#A5B4FC"
-        android:pathData="M33,32 l1.4,3.6 3.6,1.4 -3.6,1.4 -1.4,3.6 -1.4,-3.6 -3.6,-1.4 3.6,-1.4 z" />
+        android:fillColor="#C9C2FF"
+        android:pathData="M32,31 l1.5,3.8 3.8,1.5 -3.8,1.5 -1.5,3.8 -1.5,-3.8 -3.8,-1.5 3.8,-1.5 z" />
 </vector>

@@ -1,0 +1,14 @@
+{
+  "name": "jafar-relay-worker",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Cloudflare Worker: Gemini proxy + WebSocket relay for Jafar PC Agent",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "tail": "wrangler tail"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

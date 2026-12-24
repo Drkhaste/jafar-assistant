@@ -6,8 +6,10 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.view.animation.DecelerateInterpolator
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -62,21 +64,37 @@ class SettingsActivity : Activity() {
     private lateinit var wakeCheck: CheckBox
     private lateinit var ttsCheck: CheckBox
     private lateinit var rateLabel: TextView
+    private lateinit var summaryStatus: TextView
 
     private var downloadingVosk = false
     private var copyingModel = false
     private var pendingWakeEnable = false
     private var testTts: TextToSpeech? = null
 
-    private val bg = 0xFF0B1020.toInt()
-    private val surface = 0xFF141A2E.toInt()
-    private val surface2 = 0xFF1E2433.toInt()
-    private val accent = 0xFF4F46E5.toInt()
-    private val teal = 0xFF0D9488.toInt()
-    private val textColor = 0xFFF8FAFC.toInt()
-    private val muted = 0xFF94A3B8.toInt()
-    private val danger = 0xFFEF4444.toInt()
-    private val okColor = 0xFF22C55E.toInt()
+    // Palette
+    private val bg = 0xFFE7EEF5.toInt()
+    private val surface = 0xFFF8FAFD.toInt()
+    private val surface2 = 0xFFFFFFFF.toInt()
+    private val accent = 0xFF5135C9.toInt()
+    private val teal = 0xFF19C5E8.toInt()
+    private val deep = 0xFF3921A8.toInt()
+    private val textColor = 0xFF17213D.toInt()
+    private val muted = 0xFF8994AA.toInt()
+    private val border = 0xFFE5EAF2.toInt()
+    private val danger = 0xFFE5484D.toInt()
+    private val okColor = 0xFF16A34A.toInt()
+
+    private val vazirRegular: Typeface by lazy { resources.getFont(R.font.vazirmatn_regular) }
+    private val vazirMedium: Typeface by lazy { resources.getFont(R.font.vazirmatn_medium) }
+    private val vazirSemi: Typeface by lazy { resources.getFont(R.font.vazirmatn_semibold) }
+    private val vazirBold: Typeface by lazy { resources.getFont(R.font.vazirmatn_bold) }
+
+    private fun typeface(weight: Int): Typeface = when (weight) {
+        500 -> vazirMedium
+        600 -> vazirSemi
+        700 -> vazirBold
+        else -> vazirRegular
+    }
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -109,35 +127,44 @@ class SettingsActivity : Activity() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
-    private fun shape(color: Int, radiusDp: Int = 16): GradientDrawable = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radiusDp).toFloat()
-    }
-
     private fun chip(label: String, color: Int, action: () -> Unit): TextView = TextView(this).apply {
         text = label
-        textSize = 13f
-        setTextColor(textColor)
+        textSize = 12.5f
+        typeface = vazirSemi
         gravity = Gravity.CENTER
-        background = shape(color, 20)
+        if (color == accent) {
+            setTextColor(Color.WHITE)
+            background = getDrawable(R.drawable.bg_pill_primary, theme)
+        } else {
+            setTextColor(textColor)
+            background = getDrawable(R.drawable.bg_pill_white, theme)
+        }
+        elevation = dp(2).toFloat()
         setPadding(dp(14), dp(9), dp(14), dp(9))
         setOnClickListener { action() }
     }
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = shape(surface, 18)
-        setPadding(dp(14), dp(14), dp(14), dp(14))
+        background = getDrawable(R.drawable.bg_card, theme)
+        elevation = dp(2).toFloat()
+        setPadding(dp(16), dp(16), dp(16), dp(16))
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(12) }
+        ).apply { bottomMargin = dp(14) }
+        alpha = 0f
+        translationY = dp(10).toFloat()
+        post {
+            animate().alpha(1f).translationY(0f)
+                .setDuration(320).setInterpolator(DecelerateInterpolator()).start()
+        }
     }
 
     private fun title(text: String): TextView = TextView(this).apply {
         this.text = text
         textSize = 16f
         setTextColor(textColor)
-        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        typeface = vazirBold
         setPadding(0, 0, 0, dp(8))
     }
 
@@ -145,6 +172,7 @@ class SettingsActivity : Activity() {
         this.text = text
         textSize = 12.5f
         setTextColor(muted)
+        typeface = vazirMedium
         setPadding(0, dp(8), 0, dp(4))
     }
 
@@ -152,7 +180,8 @@ class SettingsActivity : Activity() {
         this.text = text
         textSize = 12f
         setTextColor(muted)
-        setLineSpacing(0f, 1.2f)
+        typeface = vazirRegular
+        setLineSpacing(0f, 1.3f)
         setPadding(0, dp(4), 0, dp(4))
     }
 
@@ -168,8 +197,9 @@ class SettingsActivity : Activity() {
         textSize = 14f
         setTextColor(textColor)
         setHintTextColor(muted)
-        background = shape(surface2, 12)
-        setPadding(dp(12), dp(10), dp(12), dp(10))
+        typeface = vazirRegular
+        background = getDrawable(R.drawable.bg_input, theme)
+        setPadding(dp(14), dp(11), dp(14), dp(11))
         inputType = when {
             password -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             multiline -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
@@ -187,10 +217,20 @@ class SettingsActivity : Activity() {
 
     private fun button(text: String, color: Int, action: () -> Unit): TextView = TextView(this).apply {
         this.text = text
-        textSize = 14f
-        setTextColor(textColor)
+        textSize = 13.5f
+        typeface = vazirSemi
         gravity = Gravity.CENTER
-        background = shape(color, 14)
+        if (color == accent) {
+            setTextColor(Color.WHITE)
+            background = getDrawable(R.drawable.bg_pill_primary, theme)
+        } else if (color == teal) {
+            setTextColor(textColor)
+            background = getDrawable(R.drawable.bg_pill_cyan, theme)
+        } else {
+            setTextColor(textColor)
+            background = getDrawable(R.drawable.bg_pill_white, theme)
+        }
+        elevation = dp(2).toFloat()
         setPadding(dp(14), dp(11), dp(14), dp(11))
         setOnClickListener { action() }
     }
@@ -214,7 +254,7 @@ class SettingsActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             fitsSystemWindows = true
-            setPadding(dp(14), dp(10), dp(14), dp(24))
+            setPadding(dp(16), dp(10), dp(16), dp(28))
         }
         scroll.addView(root)
 
@@ -227,17 +267,50 @@ class SettingsActivity : Activity() {
             ).apply { bottomMargin = dp(12) }
         }
         header.addView(TextView(this).apply {
-            text = "⚙ تنظیمات"
+            text = "تنظیمات جعفر"
             textSize = 22f
             setTextColor(textColor)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            typeface = vazirBold
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        header.addView(chip("ذخیره", teal) { saveFields(); Toast.makeText(this@SettingsActivity, "ذخیره شد", Toast.LENGTH_SHORT).show() })
+        header.addView(chip("ذخیره", accent) { saveFields(); Toast.makeText(this@SettingsActivity, "ذخیره شد", Toast.LENGTH_SHORT).show() })
         header.addView(chip("بستن", surface2) { saveFields(); finish() },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 marginStart = dp(8)
             })
         root.addView(header)
+
+        // Purple summary card
+        val summary = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = getDrawable(R.drawable.bg_dashboard, theme)
+            elevation = dp(4).toFloat()
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(14) }
+            alpha = 0f
+            translationY = dp(10).toFloat()
+            post {
+                animate().alpha(1f).translationY(0f)
+                    .setDuration(320).setInterpolator(DecelerateInterpolator()).start()
+            }
+        }
+        summary.addView(TextView(this).apply {
+            text = "✨ مرکز کنترل دستیار"
+            textSize = 17f
+            setTextColor(Color.WHITE)
+            typeface = vazirBold
+        })
+        summaryStatus = TextView(this).apply {
+            text = ""
+            textSize = 12.5f
+            setTextColor(0xD9FFFFFF.toInt())
+            typeface = vazirRegular
+            setLineSpacing(0f, 1.35f)
+            setPadding(0, dp(6), 0, 0)
+        }
+        summary.addView(summaryStatus)
+        root.addView(summary)
 
         // ---- Section: AI provider -----------------------------------------------------------
         val aiCard = card()
@@ -250,13 +323,14 @@ class SettingsActivity : Activity() {
         }
         val rbTint = ColorStateList(
             arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-            intArrayOf(teal, muted)
+            intArrayOf(accent, muted)
         )
         fun radio(id: Int, label: String): RadioButton = RadioButton(this).apply {
             this.id = id
             text = label
             textSize = 14f
             setTextColor(textColor)
+            typeface = vazirMedium
             buttonTintList = rbTint
             setPadding(0, dp(2), 0, dp(2))
         }
@@ -322,7 +396,7 @@ class SettingsActivity : Activity() {
         voskBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
             visibility = View.GONE
-            progressTintList = ColorStateList.valueOf(teal)
+            progressTintList = ColorStateList.valueOf(accent)
         }
         voiceCard.addView(voskBar, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -344,6 +418,7 @@ class SettingsActivity : Activity() {
             text = "تشخیص گفتار آفلاین با Vosk (وقتی مدل نصب است)"
             textSize = 13.5f
             setTextColor(textColor)
+            typeface = vazirMedium
             buttonTintList = rbTint
             isChecked = cfg.offlineStt
             setOnClickListener { cfg.offlineStt = isChecked }
@@ -359,6 +434,7 @@ class SettingsActivity : Activity() {
             text = "بیداری با صدا در پس‌زمینه (گفتن «هی ${cfg.wakeName}»)"
             textSize = 13.5f
             setTextColor(textColor)
+            typeface = vazirMedium
             buttonTintList = rbTint
             isChecked = cfg.wakeEnabled
             setOnClickListener { onWakeToggle() }
@@ -372,6 +448,7 @@ class SettingsActivity : Activity() {
             text = "خواندن پاسخ‌ها با صدای بلند (TTS)"
             textSize = 13.5f
             setTextColor(textColor)
+            typeface = vazirMedium
             buttonTintList = rbTint
             isChecked = cfg.ttsEnabled
             setOnClickListener { cfg.ttsEnabled = isChecked }
@@ -385,8 +462,8 @@ class SettingsActivity : Activity() {
         val rateBar = SeekBar(this).apply {
             max = 130
             progress = ((cfg.ttsRate * 100) - 50).toInt().coerceIn(0, 130)
-            progressTintList = ColorStateList.valueOf(teal)
-            thumbTintList = ColorStateList.valueOf(teal)
+            progressTintList = ColorStateList.valueOf(accent)
+            thumbTintList = ColorStateList.valueOf(accent)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     val rate = (progress + 50) / 100f
@@ -433,6 +510,55 @@ class SettingsActivity : Activity() {
         }
         permCard.addView(permContainer)
         root.addView(permCard)
+
+        // ---- Section: Help & docs ------------------------------------------------------------
+        val docsCard = card()
+        docsCard.addView(title("📚 راهنما و آموزش‌ها"))
+        docsCard.addView(help("راهنمای گام‌به‌گام نصب، دانلود مدل‌ها، اجرای ایجنت روی لینوکس/مک/ویندوز و دیپلوی Cloudflare."))
+        fun addDocButton(label: String, action: () -> Unit) {
+            val b = button(label, surface2, action)
+            b.textSize = 13.5f
+            docsCard.addView(b, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) })
+        }
+        addDocButton("📘 نصب و دانلود مدل‌ها") {
+            showGuideDialog(
+                "نصب و دانلود مدل‌ها",
+                "۱) APK را نصب کن و از ⚙ تنظیمات شروع کن.\n" +
+                    "۲) آنلاین: کلید رایگان Gemini را از aistudio.google.com/apikey بگیر و در بخش هوش مصنوعی وارد کن.\n" +
+                    "۳) گفتار آفلاین: در همین صفحه دکمه «دانلود مدل فارسی Vosk» را بزن (حدود ۶۰MB).\n" +
+                    "۴) مدل زبانی آفلاین: یک فایل .task سازگار با MediaPipe (مثل Gemma 3 1B IT int4) از HuggingFace یا Kaggle تهیه کن و با دکمه «انتخاب فایل مدل .task» اضافه کن.\n" +
+                    "۵) برای تست، دکمه «تست اتصال مدل» را بزن.\n\n" +
+                    "جزئیات بیشتر در docs/MODELS_FA.md و docs/INSTALL_FA.md در گیت‌هاب."
+            )
+        }
+        addDocButton("💻 اجرای PC Agent و ربات تلگرام (لینوکس / مک / ویندوز)") {
+            showGuideDialog(
+                "اجرای PC Agent و تلگرام",
+                "لینوکس / مک:\n./pc/run-agent-linux-macos.sh\n\nویندوز:\npc\\run-agent-windows.bat\n\n" +
+                    "ابتدا مقادیر JAFAR_URL و JAFAR_TOKEN را در فایل pc/.env یا محیط سیستم بگذار. اسکریپت‌ها خودشان venv می‌سازند و وابستگی‌ها را نصب می‌کنند.\n\n" +
+                    "برای تلگرام از run-telegram-linux-macos.sh یا run-telegram-windows.bat استفاده کن.\n\n" +
+                    "جزئیات: docs/PC_AGENT_FA.md"
+            )
+        }
+        addDocButton("☁️ دیپلوی آسان Cloudflare Worker") {
+            showGuideDialog(
+                "دیپلوی آسان Cloudflare Worker",
+                "لینوکس / مک:\ncd pc/worker && ./setup.sh\n\nویندوز:\ncd pc\\worker && setup.bat\n\n" +
+                    "اسکریپت به‌صورت تعاملی لاگین می‌کند، Worker را دیپلوی می‌کند و secretهای TOKEN، PROXY_TOKEN و GEMINI_API_KEY را می‌سازد و آدرس‌ها را نشان می‌دهد.\n\n" +
+                    "یا دستی: npx wrangler deploy و سپس npx wrangler secret put TOKEN\n\n" +
+                    "راهنمای کامل: docs/CLOUDFLARE_FA.md"
+            )
+        }
+        addDocButton("🌐 مشاهده مستندات کامل در گیت‌هاب") {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Drkhaste/jafar-assistant/tree/main/docs")))
+            } catch (_: Exception) {
+                Toast.makeText(this, "مرورگر پیدا نشد.", Toast.LENGTH_SHORT).show()
+            }
+        }
+        root.addView(docsCard)
 
         val saveBtn = button("💾 ذخیره تنظیمات", accent) {
             saveFields()
@@ -487,6 +613,30 @@ class SettingsActivity : Activity() {
         refreshPermissionRows()
         wakeCheck.text = "بیداری با صدا در پس‌زمینه (گفتن «هی ${cfg.wakeName}»)"
         if (!cfg.wakeEnabled) wakeCheck.isChecked = false
+        val providerLabel = when (cfg.provider) {
+            "local" -> "مدل لوکال روی گوشی"
+            "openai" -> "API سازگار با OpenAI"
+            else -> if (cfg.geminiBase.contains("googleapis.com")) "Gemini آنلاین" else "Gemini از طریق تونل"
+        }
+        val voiceLabel = when {
+            !cfg.offlineStt -> "تشخیص گفتار سیستم"
+            cfg.hasVoskModel() -> "آفلاین (Vosk نصب است)"
+            else -> "نیاز به دانلود مدل Vosk"
+        }
+        val wakeLabel = when {
+            !cfg.wakeEnabled -> "غیرفعال"
+            !cfg.hasVoskModel() -> "نیاز به مدل Vosk"
+            else -> "فعال روی «هی ${cfg.wakeName}»"
+        }
+        summaryStatus.text = "هوش مصنوعی: $providerLabel\nگفتار: $voiceLabel • بیداری: $wakeLabel"
+    }
+
+    private fun showGuideDialog(titleText: String, message: String) {
+        AlertDialog.Builder(this, R.style.DialogTheme)
+            .setTitle(titleText)
+            .setMessage(message)
+            .setPositiveButton("باشه", null)
+            .show()
     }
 
     private fun refreshLocalStatus() {
@@ -581,23 +731,27 @@ class SettingsActivity : Activity() {
     private fun addPermRow(titleText: String, granted: Boolean, extra: String?, action: () -> Unit) {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = shape(surface2, 12)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = getDrawable(R.drawable.bg_input, theme)
+            elevation = dp(1).toFloat()
+            setPadding(dp(14), dp(11), dp(14), dp(11))
             setOnClickListener { action() }
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(6) }
+            ).apply { topMargin = dp(8) }
         }
         row.addView(TextView(this).apply {
             text = "$title  ${if (granted) "✅" else "❌ (بزن برای تنظیم)"}"
             textSize = 13.5f
-            setTextColor(if (granted) okColor else textColor)
+            typeface = vazirMedium
+            setTextColor(if (granted) accent else textColor)
         })
         if (!extra.isNullOrBlank() && !granted) {
             row.addView(TextView(this).apply {
                 text = extra
                 textSize = 11.5f
+                typeface = vazirRegular
                 setTextColor(muted)
+                setPadding(0, dp(2), 0, 0)
             })
         }
         permContainer.addView(row)

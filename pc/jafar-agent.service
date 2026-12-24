@@ -1,0 +1,27 @@
+# Jafar PC Agent — systemd user service (Linux)
+#
+# 1) Edit paths below if your project is not at ~/jafar-assistant
+# 2) mkdir -p ~/.config/systemd/user
+# 3) cp pc/jafar-agent.service ~/.config/systemd/user/
+# 4) systemctl --user daemon-reload
+# 5) systemctl --user enable --now jafar-agent
+# 6) journalctl --user -u jafar-agent -f
+#
+# Note: run the first launch manually (pc/run-agent-linux-macos.sh) once so
+# .venv and dependencies are installed.
+
+[Unit]
+Description=Jafar PC Agent (relay connection)
+After=network-online.target graphical-session.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/jafar-assistant/pc
+EnvironmentFile=%h/jafar-assistant/pc/.env
+ExecStart=%h/jafar-assistant/pc/.venv/bin/python %h/jafar-assistant/pc/agent.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
